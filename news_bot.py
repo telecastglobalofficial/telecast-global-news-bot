@@ -634,6 +634,7 @@ def publish_article(article, category, sources):
 # MAIN AUTOMATION
 # =====================================
 
+
 def main():
     test_connection()
 
@@ -650,6 +651,8 @@ def main():
 
     posts = today_posts()
 
+    print("Today's posts:", len(posts))
+
     if len(posts) >= DAILY_LIMIT:
         print("Daily limit reached.")
         return
@@ -659,8 +662,16 @@ def main():
         else "International"
     )
 
+    print("Selected category:", category)
+
     trends = trending_keywords()
+    print("Trending keywords found:", len(trends))
+
     news = discover_news(category)
+    print("Fresh news stories found:", len(news))
+
+    for item in news[:10]:
+        print("News found:", item["title"])
 
     recent = wp_get("/posts", {
         "status": "publish,draft,pending,future,private",
@@ -676,6 +687,11 @@ def main():
     if not story:
         print("No sufficiently sourced fresh story.")
         return
+
+    print("Selected story:", story["title"])
+    print("Verified sources found:", len(sources))
+
+    print("Starting Gemini article generation...")
 
     article = generate_article(
         story, sources, trends, category
