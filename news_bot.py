@@ -748,5 +748,70 @@ def main():
     )
 
 
+
+# =====================================
+# IMPROVED NEWS EXTRACTION
+# =====================================
+
+def source_text(url):
+    import trafilatura
+
+    try:
+        response = requests.get(
+            url,
+            timeout=25,
+            headers={
+                "User-Agent": "TetecastNewsBot/1.0"
+            }
+        )
+
+        response.raise_for_status()
+
+        extracted = trafilatura.extract(
+            response.text,
+            include_comments=False,
+            include_tables=False,
+            favor_precision=True
+        )
+
+        if extracted:
+            words = len(extracted.split())
+
+            print("Trafilatura words:", words)
+
+            if words >= 150:
+                return extracted[:18000]
+
+        soup = BeautifulSoup(
+            response.text, "html.parser"
+        )
+
+        for tag in soup([
+            "script", "style", "nav",
+            "footer", "header", "aside"
+        ]):
+            tag.decompose()
+
+        article = soup.find("article") or soup
+
+        paragraphs = [
+            p.get_text(" ", strip=True)
+            for p in article.find_all("p")
+        ]
+
+        content = " ".join(paragraphs)
+
+        return content[:18000]
+
+    except Exception as error:
+        print(
+            "Extraction failed:",
+            urlparse(url).netloc,
+            type(error).__name__
+        )
+
+        return ""
+
+
 if __name__ == "__main__":
     main()
