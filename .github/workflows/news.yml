@@ -1,0 +1,54 @@
+
+name: Tetecast Global AI News Bot
+
+on:
+  workflow_dispatch:
+
+  schedule:
+    - cron: '30 2 * * *'
+    - cron: '6,42 3 * * *'
+    - cron: '18,54 4 * * *'
+    - cron: '30 5 * * *'
+    - cron: '6,42 6 * * *'
+    - cron: '18,54 7 * * *'
+    - cron: '30 8 * * *'
+    - cron: '6,42 9 * * *'
+    - cron: '18,54 10 * * *'
+    - cron: '30 11 * * *'
+    - cron: '6,42 12 * * *'
+    - cron: '18,54 13 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tetecast-news-bot
+  cancel-in-progress: false
+
+jobs:
+  publish-news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Run AI News Bot
+        env:
+          WP_URL: ${{ secrets.WP_URL }}
+          WP_USERNAME: ${{ secrets.WP_USERNAME }}
+          WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-2.5-flash
+          POST_STATUS: draft
+        run: python news_bot.py
