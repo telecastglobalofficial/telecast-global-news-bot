@@ -976,5 +976,47 @@ Return the complete revised JSON object.
     return article
 
 
+
+# =====================================
+# UPDATED ARTICLE QUALITY CHECKER
+# =====================================
+
+def validate_article(article):
+
+    soup = BeautifulSoup(
+        article["article_html"],
+        "html.parser"
+    )
+
+    words = len(
+        soup.get_text(" ", strip=True).split()
+    )
+
+    headings = len(soup.find_all("h2"))
+
+    print("Article words:", words)
+    print("H2 headings:", headings)
+
+    if article.get("ready") is not True:
+        print("Insufficient verified information.")
+        return False
+
+    if words < 1000:
+        print("Article too short.")
+        return False
+
+    if words > 1800:
+        print("Article too long.")
+        return False
+
+    if headings != 5:
+        print("Incorrect number of H2 headings.")
+        return False
+
+    print("Article quality checks passed.")
+    return True
+
+
 if __name__ == "__main__":
     main()
+
