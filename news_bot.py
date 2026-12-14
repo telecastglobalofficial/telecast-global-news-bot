@@ -510,7 +510,7 @@ def publish_article(article, category, sources):
 
     content += "</ul>"
 
-    content += related_links(article, title)
+    content += related_links(article, title, category_id)
 
     status = POST_STATUS
 
@@ -919,6 +919,14 @@ def optimize_seo(article):
     headings = soup.find_all("h2")
     intro_ok = bool(first and keyword.casefold() in first.get_text(" ").casefold())
     heading_ok = any(keyword.casefold() in h.get_text(" ").casefold() for h in headings)
+    if not heading_ok and headings:
+        heading = next((h for h in headings if "background" in h.get_text(" ").casefold()), headings[0])
+        original = heading.get_text(" ", strip=True)
+        heading.clear()
+        heading.append(keyword[0].upper() + keyword[1:] + ": " + original)
+        heading_ok = True
+        print("H2 keyword added automatically")
+    article["article_html"] = str(soup)
     print("SEO keyword in introduction:", intro_ok)
     print("SEO keyword in H2:", heading_ok)
     print("SEO description length:", len(desc))
@@ -928,20 +936,38 @@ def optimize_seo(article):
     return True
 
 
-def related_links(article, title):
+def related_links(article, title, category_id):
+    def valid_link(link):
+        parsed = urlparse(link)
+        return (parsed.scheme in ("http", "https") and
+                parsed.hostname in ("www.telecastglobal.com", "telecastglobal.com"))
+
     try:
-        posts = wp_get("/posts", {"status": "publish", "per_page": 50,
-                                  "_fields": "title,link"})
+        posts = {}
+        queries = [
+            {"search": article["focus_keyword"], "per_page": 50},
+            {"categories": category_id, "per_page": 100},
+            {"per_page": 100}
+        ]
+        for query in queries:
+            try:
+                for post in wp_get("/posts", {**query, "status": "publish",
+                        "_fields": "id,title,link,status"}):
+                    posts[post["id"]] = post
+            except requests.RequestException:
+                print("One internal link search unavailable")
         ranked = []
-        for post in posts:
+        stop = {"with", "from", "that", "this", "after", "over", "news", "latest", "update", "updates", "what", "have", "will", "more", "about"}
+        topic = (keywords(title) | keywords(article["focus_keyword"])) - stop
+        for post in posts.values():
             name = clean_text(post["title"]["rendered"])
             link = post.get("link", "")
-            if urlparse(link).scheme not in ("http", "https"):
+            if post.get("status") != "publish" or not valid_link(link) or name.casefold() == title.casefold():
                 continue
-            if urlparse(link).hostname not in ("www.telecastglobal.com", "telecastglobal.com"):
-                continue
-            score = similarity(title, name)
-            if score >= 0.25 and name.casefold() != title.casefold():
+            terms = keywords(name) - stop
+            overlap = topic & terms
+            score = len(overlap) / max(1, min(len(topic), len(terms)))
+            if len(overlap) >= 2 and score >= 0.25:
                 ranked.append((score, name, link))
         ranked.sort(reverse=True)
         links = []
@@ -954,10 +980,18 @@ def related_links(article, title):
             if len(links) == 3:
                 break
         print("Relevant internal links:", len(links))
-        return "<p><strong>Related news:</strong></p><ul>" + "".join(links) + "</ul>" if links else ""
+        if links:
+            return "<p><strong>Related news:</strong></p><ul>" + "".join(links) + "</ul>"
+        category = wp_get(f"/categories/{category_id}", {"_fields": "name,link,count"})
+        link = category.get("link", "")
+        if category.get("count", 0) > 0 and valid_link(link):
+            name = clean_text(category["name"])
+            print("Internal category link added")
+            return f'<p>Explore more <a href="{html.escape(link, quote=True)}">{html.escape(name)} news</a>.</p>'
+        print("No relevant published posts or populated category; internal links skipped")
     except requests.RequestException:
         print("Internal link lookup unavailable")
-        return ""
+    return ""
 
 
 if __name__ == "__main__":
