@@ -4,3 +4,4 @@ feedparser
 google-genai
 Pillow
 beautifulsoup4
+trafilatura
