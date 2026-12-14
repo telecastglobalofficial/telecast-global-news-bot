@@ -1,0 +1,6 @@
+
+requests
+feedparser
+google-genai
+Pillow
+beautifulsoup4
