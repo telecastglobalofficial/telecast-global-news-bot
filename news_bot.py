@@ -238,7 +238,9 @@ def source_text(url):
         return ""
 
 
+
 def select_story(news, trends, existing):
+
     titles = [
         clean_text(p["title"]["rendered"])
         for p in existing
@@ -251,6 +253,10 @@ def select_story(news, trends, existing):
         )
 
     news.sort(key=score, reverse=True)
+
+    print("Checking news candidates:", len(news))
+
+    cache = {}
 
     for item in news:
 
@@ -265,30 +271,57 @@ def select_story(news, trends, existing):
             if other["publisher"] != item["publisher"]
             and similarity(
                 item["title"], other["title"]
-            ) >= 0.35
+            ) >= 0.25
         ]
+
+        print("Checking:", item["title"])
+        print("Related candidates:", len(related))
 
         if not related:
             continue
 
-        sources = [item] + related[:2]
+        related.sort(
+            key=lambda x: similarity(
+                item["title"], x["title"]
+            ),
+            reverse=True
+        )
+
+        sources = [item] + related[:5]
         evidence = []
 
         for source in sources:
-            body = source_text(source["url"])
 
-            if len(body.split()) >= 150:
+            url = source["url"]
+
+            if url not in cache:
+                cache[url] = source_text(url)
+
+            body = cache[url]
+            words = len(body.split())
+
+            print(
+                "Source:", source["publisher"],
+                "Words:", words
+            )
+
+            if words >= 150:
                 evidence.append({
                     **source,
                     "article_text": body
                 })
 
-        if len({
+        publishers = {
             s["publisher"] for s in evidence
-        }) >= 2:
+        }
+
+        if len(publishers) >= 2:
+            print("Candidate sources collected.")
             return item, evidence
 
+    print("No usable matching sources found.")
     return None, []
+
 
 
 # =====================================
